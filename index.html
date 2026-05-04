@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模块化车辆智能调度系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#fff;--bg2:#f8fafc;--bg3:#f1f5f9;
+  --border:#e2e8f0;--border2:#cbd5e1;
+  --text:#1e293b;--text2:#475569;--text3:#94a3b8;
+  --blue:#3b82f6;--green:#10b981;--orange:#f59e0b;--red:#ef4444;
+  --purple:#8b5cf6;--cyan:#06b6d4;--r:8px;
+}
+body{font-family:'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:50px;background:#fff;border-bottom:1px solid var(--border);flex-shrink:0;transition:all .3s}
+.topbar h1{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.topbar h1 .icon{width:28px;height:28px;background:var(--green);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700}
+.topbar-center{display:flex;align-items:center;gap:10px}
+.btn-model{padding:6px 14px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text2);font-size:12px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px}
+.btn-model:hover{background:var(--bg3);border-color:var(--border2)}
+.topbar-right{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--text3)}
+.dot-live{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.layout{display:flex;flex:1;overflow:hidden}
+.map-area{flex:1;position:relative;background:var(--bg3);transition:all .3s}
+.map-area canvas{display:block;width:100%;height:100%}
+
+.btn-fullscreen{position:absolute;top:12px;right:12px;width:36px;height:36px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.92);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text2);transition:all .15s;backdrop-filter:blur(8px);box-shadow:0 1px 4px rgba(0,0,0,.06);z-index:5}
+.btn-fullscreen:hover{background:#fff;border-color:var(--border2);color:var(--text)}
+
+.map-legend{position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:var(--r);padding:8px 14px;font-size:10px;display:flex;flex-wrap:wrap;gap:5px 12px;backdrop-filter:blur(8px);box-shadow:0 1px 4px rgba(0,0,0,.06);z-index:5}
+.legend-item{display:flex;align-items:center;gap:4px;color:var(--text2)}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+.dispatch-panel{width:290px;background:#fff;border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;transition:all .3s}
+body.fullscreen .dispatch-panel{width:0;overflow:hidden;border:none;padding:0}
+body.fullscreen .topbar{height:0;overflow:hidden;border:none;padding:0}
+body.fullscreen .map-area{flex:1}
+
+.section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.section-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;-webkit-user-select:none}
+.section-header h3{font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:5px}
+.section-arrow{font-size:10px;color:var(--text3);transition:transform .2s}
+.section-arrow.collapsed{transform:rotate(-90deg)}
+.section-body{overflow:hidden;transition:max-height .25s ease,opacity .2s;max-height:600px;opacity:1}
+.section-body.collapsed{max-height:0;opacity:0}
+
+.form-group{margin-bottom:8px}
+.form-group label{display:block;font-size:11px;color:var(--text3);margin-bottom:3px}
+.form-group select{width:100%;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;outline:none}
+.form-group select:focus{border-color:var(--blue)}
+.btn{padding:7px 14px;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:5px}
+.btn-blue{background:var(--blue);color:#fff}.btn-blue:hover{background:#2563eb}
+.btn-block{width:100%;justify-content:center}
+
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:8px;text-align:center}
+.stat .n{font-size:18px;font-weight:700;line-height:1.2}
+.stat .l{font-size:10px;color:var(--text3);margin-top:2px}
+
+.badge{font-size:9px;padding:1px 6px;border-radius:8px;font-weight:500}
+.badge-green{background:rgba(16,185,129,.1);color:var(--green)}
+.badge-gray{background:rgba(148,163,184,.15);color:var(--text3)}
+.badge-orange{background:rgba(245,158,11,.1);color:var(--orange)}
+.badge-blue{background:rgba(59,130,246,.1);color:var(--blue)}
+.badge-cyan{background:rgba(6,182,212,.1);color:var(--cyan)}
+
+.v-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:7px 9px;margin-bottom:5px;font-size:11px;transition:border .15s}
+.v-item:hover{border-color:var(--blue)}
+.v-item .v-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.v-item .v-head .v-id{font-weight:600;font-size:11px}
+.v-item .v-info{color:var(--text3);font-size:10px}
+
+.log-list{max-height:200px;overflow-y:auto;font-size:10px;color:var(--text3)}
+.log-item{padding:3px 0;border-bottom:1px solid var(--bg3)}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.modal-overlay.show{display:flex}
+.modal-card{background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.15);max-width:640px;width:90%;max-height:85vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.modal-header h2{font-size:15px;font-weight:600}
+.modal-close{width:32px;height:32px;border:none;background:var(--bg3);border-radius:6px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3)}
+.modal-close:hover{background:var(--border);color:var(--text)}
+.modal-body{padding:20px}
+.modal-body canvas{display:block;width:100%;border-radius:var(--r)}
+
+.toast-box{position:fixed;top:60px;right:16px;z-index:999;display:flex;flex-direction:column;gap:6px}
+.toast{padding:10px 16px;border-radius:6px;font-size:12px;font-weight:500;color:#fff;animation:slideIn .25s ease;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.toast-ok{background:var(--green)}.toast-info{background:var(--blue)}.toast-warn{background:var(--orange)}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1><span class="icon">M</span> 模块化车辆智能调度系统</h1>
+  <div class="topbar-center">
+    <button class="btn-model" onclick="openModel()">🔧 系统模型</button>
+  </div>
+  <div class="topbar-right">
+    <div class="dot-live"></div>
+    <span>运行中</span>
+    <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="map-area">
+    <canvas id="mapCanvas"></canvas>
+    <button class="btn-fullscreen" id="btnFS" onclick="toggleFS()" title="全屏/退出">⛶</button>
+    <div class="map-legend" id="legend"></div>
+  </div>
+
+  <div class="dispatch-panel">
+    <div class="section">
+      <h3 style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px">📊 运营概览</h3>
+      <div class="stats-row">
+        <div class="stat"><div class="n" style="color:var(--blue)" id="sTotal">0</div><div class="l">车辆总数</div></div>
+        <div class="stat"><div class="n" style="color:var(--green)" id="sActive">0</div><div class="l">运行中</div></div>
+        <div class="stat"><div class="n" style="color:var(--orange)" id="sIdle">0</div><div class="l">待命</div></div>
+        <div class="stat"><div class="n" style="color:var(--cyan)" id="sPlatoon">0</div><div class="l">编队数</div></div>
+      </div>
+    </div>
+    <div class="section">
+      <h3 style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px">🚗 发起调度</h3>
+      <div class="form-group"><label>起点</label><select id="dFrom"></select></div>
+      <div class="form-group"><label>终点</label><select id="dTo"></select></div>
+      <div class="form-group"><label>功能舱</label>
+        <select id="dPod"><option value="passenger">载人舱</option><option value="freight">载货舱</option></select>
+      </div>
+      <button class="btn btn-blue btn-block" onclick="doDispatch()">发起调度</button>
+    </div>
+    <div class="section">
+      <div class="section-header" onclick="toggleSection('fleet')">
+        <h3>🚙 车队状态 <span class="badge badge-blue" id="fleetCount">0</span></h3>
+        <span class="section-arrow" id="fleetArrow">▼</span>
+      </div>
+      <div class="section-body" id="fleetBody"><div id="fleetList"></div></div>
+    </div>
+    <div class="section">
+      <div class="section-header" onclick="toggleSection('log')">
+        <h3>📋 调度日志</h3>
+        <span class="section-arrow" id="logArrow">▼</span>
+      </div>
+      <div class="section-body" id="logBody"><div class="log-list" id="logList"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modelModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>🔧 模块化车辆系统模型</h2>
+      <button class="modal-close" onclick="closeModel()">✕</button>
+    </div>
+    <div class="modal-body"><canvas id="modelCanvas" width="600" height="520"></canvas></div>
+  </div>
+</div>
+
+<div class="toast-box" id="toastBox"></div>
+
+<script>
+if(!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    if(typeof r==='number')r=[r,r,r,r];
+    this.moveTo(x+r[0],y);this.lineTo(x+w-r[1],y);this.quadraticCurveTo(x+w,y,x+w,y+r[1]);
+    this.lineTo(x+w,y+h-r[2]);this.quadraticCurveTo(x+w,y+h,x+w-r[2],y+h);
+    this.lineTo(x+r[3],y+h);this.quadraticCurveTo(x,y+h,x,y+h-r[3]);
+    this.lineTo(x,y+r[0]);this.quadraticCurveTo(x,y,x+r[0],y);this.closePath();
+  };
+}
+
+// ============================================================
+// STATIONS & ROADS
+// ============================================================
+const STATIONS = [
+  { id:'depot', label:'基地',       x:60,  y:260, type:'depot' },
+  { id:'A',     label:'A 宿舍',     x:190, y:90,  type:'living' },
+  { id:'B',     label:'B 食堂',     x:350, y:90,  type:'dining' },
+  { id:'C',     label:'C 编组站',   x:510, y:90,  type:'assembly' },
+  { id:'D1',    label:'D1 车间一',  x:670, y:90,  type:'production' },
+  { id:'D2',    label:'D2 车间二',  x:830, y:90,  type:'production' },
+  { id:'D3',    label:'D3 车间三',  x:970, y:90,  type:'production' },
+  { id:'E1',    label:'E1 仓库一',  x:510, y:260, type:'logistics' },
+  { id:'E2',    label:'E2 仓库二',  x:350, y:260, type:'logistics' },
+  { id:'F',     label:'F 办公楼',   x:670, y:260, type:'office' },
+  { id:'G',     label:'G 物流中心', x:190, y:260, type:'gate' },
+  { id:'H',     label:'H 娱乐区',   x:350, y:420, type:'entertainment' },
+];
+
+const STATION_COLORS = {
+  depot:'#6b7280', living:'#10b981', dining:'#f59e0b',
+  production:'#3b82f6', assembly:'#06b6d4', logistics:'#ef4444',
+  office:'#8b5cf6', gate:'#6b7280', entertainment:'#ec4899'
+};
+
+const ROADS = [
+  ['depot','A'], ['A','B'], ['B','C'], ['C','D1'], ['D1','D2'], ['D2','D3'],
+  ['A','G'], ['G','E2'], ['E2','H'], ['H','F'],
+  ['C','E1'], ['E1','E2'], ['E1','F'], ['D1','F'],
+  ['G','depot'],
+];
+
+const stationMap = {};
+STATIONS.forEach(s => stationMap[s.id] = s);
+const adj = {};
+STATIONS.forEach(s => adj[s.id] = []);
+ROADS.forEach(([a,b]) => { adj[a].push(b); adj[b].push(a); });
+
+function bfs(from, to) {
+  if(from === to) return [from];
+  const vis = new Set([from]), q = [[from]];
+  while(q.length) {
+    const p = q.shift(), cur = p[p.length-1];
+    for(const n of (adj[cur]||[])) {
+      if(n === to) return [...p, n];
+      if(!vis.has(n)) { vis.add(n); q.push([...p, n]); }
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// VEHICLES
+// ============================================================
+let vehicles = [], vid = 0, logs = [];
+let fleetCounter = 0;
+const MAX_VEHICLES = 15;
+
+function getNextFleetId() { return String(++fleetCounter).padStart(2, '0'); }
+
+function mkVehicle(podType, route, fleetId) {
+  const s = stationMap[route[0]];
+  return {
+    id: String(++vid).padStart(2,'0'),
+    podType, x: s.x, y: s.y,
+    route, ri: 0, ti: 1, prog: 0,
+    speed: 0.4 + Math.random()*0.15,
+    status: 'moving',
+    fleetId: fleetId || null,
+    mergeTarget: null, pendingFleetId: null,
+    color: podType === 'passenger' ? '#3b82f6' : '#f59e0b',
+    mergeFlash: 0, splitFlash: 0,
+  };
+}
+
+function initFleet() {
+  vehicles = []; vid = 0; fleetCounter = 0;
+
+  // === 人货分开，即将在C编组站合并 ===
+  const mv1 = mkVehicle('passenger', ['A','B','C'], null);
+  mv1.prog = 0.55; mv1.mergeTarget = 'C'; mv1.pendingFleetId = '01';
+  vehicles.push(mv1);
+
+  const mv2 = mkVehicle('freight', ['D1','C'], null);
+  mv2.prog = 0.45; mv2.mergeTarget = 'C'; mv2.pendingFleetId = '01';
+  vehicles.push(mv2);
+
+  // === 已合并的车队02 ===
+  fleetCounter = 1;
+  const mv3 = mkVehicle('passenger', ['B','C','E1','E2','G','A'], '02');
+  mv3.prog = 0.35;
+  vehicles.push(mv3);
+  const mv4 = mkVehicle('freight', ['B','C','E1','E2','G','A'], '02');
+  mv4.prog = 0.28;
+  vehicles.push(mv4);
+
+  // === 已合并的车队03 ===
+  fleetCounter = 2;
+  const mv5 = mkVehicle('passenger', ['D2','D1','F','E1','C','B'], '03');
+  mv5.prog = 0.7;
+  vehicles.push(mv5);
+  const mv6 = mkVehicle('freight', ['D2','D1','F','E1','C','B'], '03');
+  mv6.prog = 0.63;
+  vehicles.push(mv6);
+
+  // === 单独载人车 ===
+  const mv7 = mkVehicle('passenger', ['G','depot','A','B'], null);
+  mv7.prog = 0.6;
+  vehicles.push(mv7);
+
+  // === 单独载货车 ===
+  const mv8 = mkVehicle('freight', ['E1','F','D1'], null);
+  mv8.prog = 0.4;
+  vehicles.push(mv8);
+
+  // === 单独载人车 去娱乐区 ===
+  const mv9 = mkVehicle('passenger', ['A','G','E2','H'], null);
+  mv9.prog = 0.3;
+  vehicles.push(mv9);
+
+  // === 待命车辆 (基地) ===
+  for(let i = 0; i < 6; i++) {
+    const v = mkVehicle(i < 3 ? 'freight' : 'passenger', ['depot'], null);
+    v.status = 'idle'; v.speed = 0;
+    vehicles.push(v);
+  }
+}
+
+// ============================================================
+// SIMULATION
+// ============================================================
+let simTime = 7.5, simSpeed = 1;
+
+function updateSim(dt) {
+  simTime += dt * simSpeed * 0.001;
+  if(simTime >= 24) simTime -= 24;
+
+  vehicles.forEach(v => {
+    if(v.status !== 'moving') return;
+    if(!v.route || v.ti >= v.route.length) { completeRoute(v); return; }
+    const from = stationMap[v.route[v.ri]];
+    const to = stationMap[v.route[v.ti]];
+    if(!from || !to) return;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if(dist < 1) v.prog = 1;
+    else v.prog += (v.speed * dt * 0.04) / dist;
+
+    if(v.prog >= 1) {
+      v.prog = 0; v.ri = v.ti; v.ti++;
+      const cur = v.route[v.ri];
+
+      if(v.mergeTarget && cur === v.mergeTarget) {
+        const partner = vehicles.find(o =>
+          o.id !== v.id && o.pendingFleetId === v.pendingFleetId &&
+          (o.status === 'waiting' || (o.route && o.route[o.ri] === v.mergeTarget))
+        );
+        if(partner) { performMerge(v, partner); return; }
+        else { v.status = 'waiting'; v.ti = v.ri; return; }
+      }
+      if(v.ti >= v.route.length) { completeRoute(v); return; }
+    }
+    v.x = from.x + dx * v.prog;
+    v.y = from.y + dy * v.prog;
+  });
+
+  syncFleets();
+
+  vehicles.forEach(v => {
+    if(v.mergeFlash > 0) v.mergeFlash = Math.max(0, v.mergeFlash - dt * 0.002);
+    if(v.splitFlash > 0) v.splitFlash = Math.max(0, v.splitFlash - dt * 0.002);
+  });
+
+  autoUpdate(dt);
+}
+
+function completeRoute(v) {
+  const peers = v.fleetId ? vehicles.filter(o => o.fleetId === v.fleetId && o.id !== v.id) : [];
+  const all = [v, ...peers];
+  all.forEach(p => {
+    p.status = 'idle'; p.fleetId = null;
+    p.mergeTarget = null; p.pendingFleetId = null;
+    const last = p.route[p.route.length - 1];
+    p.route = [last]; p.ri = 0; p.ti = 0; p.prog = 0;
+  });
+}
+
+function performMerge(v1, v2) {
+  const fid = v1.pendingFleetId;
+  const station = v1.route[v1.ri];
+  v1.fleetId = fid; v2.fleetId = fid;
+  v1.mergeTarget = null; v2.mergeTarget = null;
+  v1.pendingFleetId = null; v2.pendingFleetId = null;
+  v1.status = 'moving'; v2.status = 'moving';
+  v1.mergeFlash = 1; v2.mergeFlash = 1;
+
+  const others = STATIONS.map(s => s.id).filter(s => s !== station);
+  const dest = others[Math.floor(Math.random() * others.length)];
+  const commonRoute = bfs(station, dest);
+  if(commonRoute) {
+    v1.route = commonRoute; v1.ri = 0; v1.ti = 1; v1.prog = 0;
+    v2.route = commonRoute; v2.ri = 0; v2.ti = 1; v2.prog = 0;
+  }
+  addLog(`✅ ${v1.id} + ${v2.id} 在 ${stationMap[station].label} 合并为车队 [${fid}]`);
+  toast(`车队 [${fid}] 编组完成`, 'ok');
+  if(!autoActive) { autoActive = true; autoTimer = 0; }
+}
+
+function splitVehicle(v) {
+  if(!v.fleetId) return;
+  const fid = v.fleetId;
+  const peers = vehicles.filter(o => o.fleetId === fid && o.id !== v.id);
+  v.fleetId = null; v.splitFlash = 1;
+  const cur = v.route[v.ri] || v.route[0];
+  const others = STATIONS.map(s => s.id).filter(s => s !== cur);
+  const dest = others[Math.floor(Math.random() * others.length)];
+  const path = bfs(cur, dest);
+  if(path && path.length > 1) { v.route = path; v.ri = 0; v.ti = 1; v.prog = 0; v.status = 'moving'; }
+  addLog(peers.length === 0 ? `车队 [${fid}] 解散` : `🔀 ${v.id} 从车队 [${fid}] 解耦`);
+}
+
+function syncFleets() {
+  const fleets = {};
+  vehicles.forEach(v => { if(v.fleetId && v.status === 'moving') { if(!fleets[v.fleetId]) fleets[v.fleetId] = []; fleets[v.fleetId].push(v); } });
+  Object.entries(fleets).forEach(([fid, members]) => {
+    if(members.length < 2) { members.forEach(v => v.fleetId = null); return; }
+    members.sort((a, b) => a.id.localeCompare(b.id));
+    const leader = members[0];
+    if(leader.ti >= leader.route.length) { members.forEach(v => completeRoute(v)); addLog(`车队 [${fid}] 任务完成`); return; }
+    members.forEach((v, i) => {
+      if(i === 0) return;
+      const offset = i * 0.07;
+      const ep = leader.prog - offset;
+      if(ep >= 0 && leader.ti < leader.route.length) { v.ri = leader.ri; v.ti = leader.ti; v.prog = ep; }
+      else if(leader.ri > 0) { v.ri = leader.ri - 1; v.ti = leader.ri; v.prog = 1 + ep; }
+      else { v.ri = leader.ri; v.ti = leader.ti; v.prog = 0; }
+      const from = stationMap[v.route[v.ri]], to = stationMap[v.route[v.ti]];
+      if(from && to) { v.x = from.x + (to.x - from.x) * v.prog; v.y = from.y + (to.y - from.y) * v.prog; }
+    });
+  });
+}
+
+// ============================================================
+// AUTO DISPATCH
+// ============================================================
+let autoActive = false, autoTimer = 0;
+const AUTO_INTERVAL = 8000;
+let lastMergeTime = 0;
+
+function autoUpdate(dt) {
+  if(!autoActive) return;
+  autoTimer += dt;
+  if(autoTimer < AUTO_INTERVAL) return;
+  autoTimer = 0;
+  ensureDiversity();
+}
+
+function ensureDiversity() {
+  const moving = vehicles.filter(v => v.status === 'moving');
+  const waiting = vehicles.filter(v => v.status === 'waiting');
+  const idle = vehicles.filter(v => v.status === 'idle');
+  const fleetIds = new Set(vehicles.filter(v => v.fleetId).map(v => v.fleetId));
+  const solo = moving.filter(v => !v.fleetId);
+
+  if(fleetIds.size === 0 && waiting.length === 0) createMergeEvent();
+  if(idle.length === 0 && vehicles.length > 6) { const c = solo[0]; if(c) parkVehicle(c); }
+  if(solo.length === 0 && fleetIds.size >= 2) {
+    const fids = [...fleetIds];
+    const member = vehicles.find(v => v.fleetId === fids[fids.length-1] && v.podType === 'freight');
+    if(member) splitVehicle(member);
+  }
+  idle.forEach(v => { if(Math.random() < 0.4) assignRandomRoute(v); });
+  if(vehicles.length < MAX_VEHICLES && Math.random() < 0.12) addNewVehicle();
+}
+
+function createMergeEvent() {
+  if(Date.now() - lastMergeTime < 10000) return;
+  const avail = vehicles.filter(v => (v.status === 'idle' || (v.status === 'moving' && !v.fleetId && !v.mergeTarget)));
+  const p = avail.find(v => v.podType === 'passenger');
+  const f = avail.find(v => v.podType === 'freight' && v.id !== p?.id);
+  if(!p || !f) return;
+  const ms = ['B','C','D1','E1','G'][Math.floor(Math.random()*5)];
+  const pFrom = p.route ? p.route[p.ri] : 'depot';
+  const fFrom = f.route ? f.route[f.ri] : 'depot';
+  const pPath = bfs(pFrom, ms), fPath = bfs(fFrom, ms);
+  if(!pPath || !fPath) return;
+  const fid = getNextFleetId();
+  setupMerge(p, pPath, ms, fid); setupMerge(f, fPath, ms, fid);
+  lastMergeTime = Date.now();
+  addLog(`调度合并: ${p.id} + ${f.id} → ${stationMap[ms].label}`);
+}
+
+function setupMerge(v, path, target, fid) {
+  v.route = path; v.ri = 0; v.ti = 1; v.prog = 0;
+  v.status = 'moving'; v.speed = 0.4 + Math.random()*0.15;
+  v.mergeTarget = target; v.pendingFleetId = fid; v.fleetId = null;
+}
+
+function assignRandomRoute(v) {
+  v.mergeTarget = null; v.pendingFleetId = null; v.fleetId = null;
+  const from = v.route ? v.route[v.ri] : 'depot';
+  const others = STATIONS.map(s => s.id).filter(s => s !== from);
+  const to = others[Math.floor(Math.random() * others.length)];
+  const path = bfs(from, to);
+  if(path && path.length > 1) { v.route = path; v.ri = 0; v.ti = 1; v.prog = 0; v.status = 'moving'; v.speed = 0.4 + Math.random()*0.15; }
+}
+
+function parkVehicle(v) {
+  v.status = 'idle'; v.fleetId = null; v.mergeTarget = null; v.pendingFleetId = null;
+  const cur = v.route ? v.route[v.ri] : 'depot';
+  v.route = [cur]; v.ri = 0; v.ti = 0; v.prog = 0;
+}
+
+function addNewVehicle() {
+  const v = mkVehicle(Math.random() < 0.5 ? 'passenger' : 'freight', ['depot'], null);
+  v.status = 'idle'; v.speed = 0;
+  vehicles.push(v);
+  addLog(`🆕 新车 ${v.id} (${v.podType==='passenger'?'载人舱':'载货舱'}) 入库待命`);
+}
+
+// ============================================================
+// MAP DRAWING
+// ============================================================
+const cvs = document.getElementById('mapCanvas');
+const ctx = cvs.getContext('2d');
+let W, H, scale = 1, ox = 0, oy = 0;
+
+function resizeMap() {
+  const r = cvs.parentElement.getBoundingClientRect();
+  cvs.width = r.width * devicePixelRatio;
+  cvs.height = r.height * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  W = r.width; H = r.height;
+  const mw = 1030, mh = 480;
+  scale = Math.min(W/mw, H/mh) * 0.85;
+  ox = (W - mw*scale)/2;
+  oy = (H - mh*scale)/2;
+}
+
+function ts(x, y) { return { x: x*scale+ox, y: y*scale+oy }; }
+
+function drawMap() {
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#f0f4f8'; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(203,213,225,.25)'; ctx.lineWidth = .5;
+  for(let x = 0; x < W; x += 30*scale) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y = 0; y < H; y += 30*scale) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  // Roads
+  const drawn = new Set();
+  ROADS.forEach(([a,b]) => {
+    const k = [a,b].sort().join('-');
+    if(drawn.has(k)) return; drawn.add(k);
+    const pa = ts(stationMap[a].x, stationMap[a].y);
+    const pb = ts(stationMap[b].x, stationMap[b].y);
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 7*scale; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2*scale;
+    ctx.setLineDash([5*scale,4*scale]);
+    ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Fleet brackets
+  const fleets = {};
+  vehicles.forEach(v => { if(v.fleetId && v.status === 'moving') { if(!fleets[v.fleetId]) fleets[v.fleetId] = []; fleets[v.fleetId].push(v); } });
+  Object.entries(fleets).forEach(([fid, members]) => {
+    if(members.length < 2) return;
+    const positions = members.map(v => ts(v.x, v.y));
+    const minX = Math.min(...positions.map(p => p.x)) - 14*scale;
+    const maxX = Math.max(...positions.map(p => p.x)) + 14*scale;
+    const minY = Math.min(...positions.map(p => p.y)) - 16*scale;
+    const maxY = Math.max(...positions.map(p => p.y)) + 16*scale;
+    ctx.fillStyle = 'rgba(6,182,212,.06)';
+    ctx.beginPath(); ctx.roundRect(minX, minY, maxX-minX, maxY-minY, 6*scale); ctx.fill();
+    ctx.strokeStyle = 'rgba(6,182,212,.5)'; ctx.lineWidth = 1.5*scale;
+    ctx.setLineDash([5*scale,3*scale]);
+    ctx.beginPath(); ctx.roundRect(minX, minY, maxX-minX, maxY-minY, 6*scale); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#06b6d4'; ctx.font = `bold ${Math.max(9,10*scale)}px "PingFang SC",sans-serif`;
+    ctx.textAlign = 'center'; ctx.fillText(`⊕${fid}`, (minX+maxX)/2, minY - 5*scale);
+  });
+
+  // Stations
+  STATIONS.forEach(s => {
+    const p = ts(s.x, s.y);
+    const r = 14*scale;
+    const c = STATION_COLORS[s.type] || '#6b7280';
+    ctx.fillStyle = 'rgba(0,0,0,.04)';
+    ctx.beginPath(); ctx.arc(p.x+1, p.y+2, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.5*scale, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 ${Math.max(8,9.5*scale)}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(s.label, p.x, p.y + r + 3*scale);
+    ctx.textBaseline = 'alphabetic';
+  });
+
+  // Vehicles — collect label positions to avoid overlap
+  const labelSlots = []; // {x, y, w, h}
+
+  vehicles.forEach(v => {
+    const p = ts(v.x, v.y);
+    const sz = 6*scale;
+
+    if(v.status === 'idle') {
+      const alpha = 0.3 + 0.2 * Math.sin(Date.now() * 0.003);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(p.x, p.y, sz*0.7, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = 1;
+      return; // idle labels drawn separately below
+    }
+
+    if(v.status === 'waiting') {
+      const pulse = 0.3 + 0.3 * Math.sin(Date.now() * 0.005);
+      ctx.strokeStyle = `rgba(245,158,11,${pulse})`; ctx.lineWidth = 2*scale;
+      ctx.beginPath(); ctx.arc(p.x, p.y, sz*2, 0, Math.PI*2); ctx.stroke();
+    }
+
+    if(v.mergeFlash > 0) {
+      const fr = sz * (2 + (1 - v.mergeFlash) * 4);
+      ctx.strokeStyle = `rgba(16,185,129,${v.mergeFlash * 0.7})`; ctx.lineWidth = 2.5*scale;
+      ctx.beginPath(); ctx.arc(p.x, p.y, fr, 0, Math.PI*2); ctx.stroke();
+    }
+    if(v.splitFlash > 0) {
+      const fr = sz * (2 + (1 - v.splitFlash) * 4);
+      ctx.strokeStyle = `rgba(245,158,11,${v.splitFlash * 0.7})`; ctx.lineWidth = 2.5*scale;
+      ctx.beginPath(); ctx.arc(p.x, p.y, fr, 0, Math.PI*2); ctx.stroke();
+    }
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,.08)';
+    if(v.podType === 'freight') { ctx.beginPath(); ctx.roundRect(p.x-sz+1, p.y-sz*.6+1, sz*2, sz*1.2, 2*scale); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(p.x+1, p.y+1, sz, 0, Math.PI*2); ctx.fill(); }
+
+    // Body
+    ctx.fillStyle = v.color;
+    if(v.podType === 'freight') {
+      ctx.beginPath(); ctx.roundRect(p.x-sz, p.y-sz*.6, sz*2, sz*1.2, 2*scale); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `${Math.max(7,8*scale)}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('📦', p.x, p.y); ctx.textBaseline = 'alphabetic';
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `${Math.max(7,8*scale)}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👤', p.x, p.y); ctx.textBaseline = 'alphabetic';
+    }
+
+    // Direction arrow
+    if(v.route && v.ti < v.route.length) {
+      const t = stationMap[v.route[v.ti]], tp = ts(t.x, t.y);
+      const a = Math.atan2(tp.y-p.y, tp.x-p.x);
+      ctx.strokeStyle = v.color; ctx.lineWidth = 1.2*scale;
+      ctx.beginPath();
+      ctx.moveTo(p.x+Math.cos(a)*sz*1.1, p.y+Math.sin(a)*sz*1.1);
+      ctx.lineTo(p.x+Math.cos(a)*sz*1.7, p.y+Math.sin(a)*sz*1.7);
+      ctx.stroke();
+      const ax = p.x+Math.cos(a)*sz*1.7, ay = p.y+Math.sin(a)*sz*1.7;
+      ctx.fillStyle = v.color; ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax-Math.cos(a-0.5)*3.5*scale, ay-Math.sin(a-0.5)*3.5*scale);
+      ctx.lineTo(ax-Math.cos(a+0.5)*3.5*scale, ay-Math.sin(a+0.5)*3.5*scale);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // ID label (non-idle)
+    const labelY = p.y - sz - 6*scale;
+    ctx.fillStyle = '#334155';
+    ctx.font = `bold ${Math.max(6,7*scale)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(v.id, p.x, labelY);
+    labelSlots.push({ x: p.x - 20*scale, y: labelY - 8*scale, w: 40*scale, h: 10*scale });
+  });
+
+  // Idle vehicle labels — stacked to avoid overlap
+  const idleGroups = {};
+  vehicles.filter(v => v.status === 'idle').forEach(v => {
+    const key = v.route ? v.route[v.ri] : 'depot';
+    if(!idleGroups[key]) idleGroups[key] = [];
+    idleGroups[key].push(v);
+  });
+
+  Object.entries(idleGroups).forEach(([stationId, group]) => {
+    const sp = ts(stationMap[stationId]?.x || 0, stationMap[stationId]?.y || 0);
+    const baseY = sp.y + 38*scale; // below station label
+    const colW = 42*scale;
+    const rowH = 11*scale;
+    const cols = Math.ceil(Math.sqrt(group.length));
+    const startX = sp.x - (cols * colW) / 2 + colW / 2;
+
+    group.forEach((v, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const lx = startX + col * colW;
+      const ly = baseY + row * rowH;
+      ctx.fillStyle = v.color;
+      ctx.font = `bold ${Math.max(6,7*scale)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(v.id, lx, ly);
+    });
+  });
+}
+
+// ============================================================
+// UI
+// ============================================================
+function toast(msg, type='info') {
+  const d = document.createElement('div');
+  d.className = `toast toast-${type}`; d.textContent = msg;
+  document.getElementById('toastBox').appendChild(d);
+  setTimeout(() => d.remove(), 3000);
+}
+
+function addLog(msg) {
+  const h = Math.floor(simTime), m = Math.floor((simTime-h)*60);
+  const t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+  logs.unshift({ t, msg });
+  if(logs.length > 50) logs.pop();
+  document.getElementById('logList').innerHTML = logs.map(l =>
+    `<div class="log-item"><span style="color:var(--cyan)">[${l.t}]</span> ${l.msg}</div>`
+  ).join('');
+}
+
+function updateStats() {
+  const moving = vehicles.filter(v => v.status === 'moving');
+  const waiting = vehicles.filter(v => v.status === 'waiting');
+  const idle = vehicles.filter(v => v.status === 'idle');
+  const fleetIds = new Set(vehicles.filter(v => v.fleetId).map(v => v.fleetId));
+  document.getElementById('sTotal').textContent = vehicles.length;
+  document.getElementById('sActive').textContent = moving.length + waiting.length;
+  document.getElementById('sIdle').textContent = idle.length;
+  document.getElementById('sPlatoon').textContent = fleetIds.size;
+}
+
+function updateFleet() {
+  document.getElementById('fleetCount').textContent = vehicles.length;
+  document.getElementById('fleetList').innerHTML = vehicles.map(v => {
+    const from = stationMap[v.route?.[v.ri]]?.label || '--';
+    const to = v.status === 'idle' ? '--' : (stationMap[v.route?.[v.ti]]?.label || '--');
+    const statusMap = { moving:'运行中', idle:'待命', waiting:'等待合并' };
+    const badgeMap = { moving:'badge-green', idle:'badge-gray', waiting:'badge-orange' };
+    const fleetTag = v.fleetId ? `<span class="badge badge-cyan">⊕${v.fleetId}</span>` : '';
+    const mergeTag = v.mergeTarget ? `<span class="badge badge-orange">→${stationMap[v.mergeTarget]?.label||''}</span>` : '';
+    return `<div class="v-item">
+      <div class="v-head">
+        <span class="v-id" style="color:${v.color}">● ${v.id}</span>
+        <span>${fleetTag}${mergeTag}<span class="badge ${badgeMap[v.status]||'badge-gray'}">${statusMap[v.status]||v.status}</span></span>
+      </div>
+      <div class="v-info">${v.podType==='passenger'?'👤 载人舱':'📦 载货舱'}</div>
+      <div class="v-info">${v.status==='idle'?'--':from+' → '+to}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateLegend() {
+  document.getElementById('legend').innerHTML = [
+    ['#3b82f6','载人舱'],['#f59e0b','载货舱'],['#06b6d4','编队 ⊕'],
+    ['#94a3b8','待命'],['#f59e0b','等待合并'],
+  ].map(([c,l]) => `<div class="legend-item"><div class="legend-dot" style="background:${c}"></div>${l}</div>`).join('');
+}
+
+function populateSelects() {
+  const from = document.getElementById('dFrom');
+  const to = document.getElementById('dTo');
+  STATIONS.forEach(s => {
+    from.innerHTML += `<option value="${s.id}">${s.label}</option>`;
+    to.innerHTML += `<option value="${s.id}">${s.label}</option>`;
+  });
+  if(STATIONS.length > 1) to.selectedIndex = 1;
+}
+
+function doDispatch() {
+  const fromId = document.getElementById('dFrom').value;
+  const toId = document.getElementById('dTo').value;
+  const podType = document.getElementById('dPod').value;
+  if(fromId === toId) { toast('起点终点不能相同', 'warn'); return; }
+  const path = bfs(fromId, toId);
+  if(!path) { toast('未找到可用路线', 'warn'); return; }
+  let v = vehicles.find(v => v.status === 'idle' && v.podType === podType);
+  if(!v) {
+    if(vehicles.length >= MAX_VEHICLES) { toast('车辆已达上限', 'warn'); return; }
+    v = mkVehicle(podType, path, null);
+    vehicles.push(v);
+    toast(`新车 ${v.id} 已投入运行`, 'ok');
+  } else {
+    v.route = path; v.ri = 0; v.ti = 1; v.prog = 0;
+    v.status = 'moving'; v.speed = 0.4 + Math.random()*0.15;
+    v.mergeTarget = null; v.pendingFleetId = null; v.fleetId = null;
+    toast(`${v.id} 已调度`, 'ok');
+  }
+  addLog(`手动调度: ${v.id} ${stationMap[fromId].label} → ${stationMap[toId].label}`);
+  updateStats(); updateFleet();
+}
+
+function toggleSection(name) {
+  const body = document.getElementById(name + 'Body');
+  const arrow = document.getElementById(name + 'Arrow');
+  body.classList.toggle('collapsed');
+  arrow.classList.toggle('collapsed');
+}
+
+function toggleFS() {
+  document.body.classList.toggle('fullscreen');
+  document.getElementById('btnFS').textContent = document.body.classList.contains('fullscreen') ? '✕' : '⛶';
+  setTimeout(resizeMap, 350);
+}
+
+// ============================================================
+// MODEL MODAL
+// ============================================================
+function drawModel() {
+  const mc = document.getElementById('modelCanvas');
+  const m = mc.getContext('2d');
+  mc.width = 1200; mc.height = 1040;
+  mc.style.width = '600px'; mc.style.height = '520px';
+  m.scale(2,2);
+  m.clearRect(0,0,600,520);
+  m.fillStyle = '#f8fafc'; m.fillRect(0,0,600,520);
+  const cx = 300;
+
+  m.fillStyle = '#334155'; m.font = 'bold 14px "PingFang SC",sans-serif'; m.textAlign = 'center';
+  m.fillText('标准化无人驾驶底盘 + 可互换功能舱', cx, 28);
+
+  const cy1 = 80;
+  m.fillStyle = '#475569'; m.beginPath(); m.roundRect(cx-100,cy1-12,60,24,4); m.fill();
+  m.fillStyle = '#94a3b8'; m.font = '10px sans-serif'; m.fillText('底盘', cx-70, cy1+26);
+
+  m.fillStyle = 'rgba(59,130,246,.12)'; m.strokeStyle = '#3b82f6'; m.lineWidth = 1.5;
+  m.beginPath(); m.roundRect(cx-20,cy1-20,80,36,5); m.fill(); m.stroke();
+  m.font = '16px sans-serif'; m.textAlign = 'center'; m.textBaseline = 'middle';
+  m.fillStyle = '#3b82f6'; m.fillText('👤', cx+20, cy1-2); m.textBaseline = 'alphabetic';
+  m.font = '10px "PingFang SC",sans-serif'; m.fillText('载人舱', cx+20, cy1+26);
+
+  m.fillStyle = 'rgba(245,158,11,.12)'; m.strokeStyle = '#f59e0b'; m.lineWidth = 1.5;
+  m.beginPath(); m.roundRect(cx-20,cy1+22,80,36,5); m.fill(); m.stroke();
+  m.font = '16px sans-serif'; m.textAlign = 'center'; m.textBaseline = 'middle';
+  m.fillStyle = '#f59e0b'; m.fillText('📦', cx+20, cy1+40); m.textBaseline = 'alphabetic';
+  m.font = '10px "PingFang SC",sans-serif'; m.fillText('载货舱', cx+20, cy1+68);
+
+  m.strokeStyle = '#06b6d4'; m.lineWidth = 2; m.setLineDash([4,3]);
+  m.beginPath(); m.moveTo(cx-40,cy1); m.lineTo(cx-40,cy1+40); m.stroke(); m.setLineDash([]);
+  m.fillStyle = '#06b6d4'; m.font = '9px sans-serif'; m.textAlign = 'center'; m.fillText('耦合', cx-40, cy1+22);
+
+  const py = 200;
+  m.fillStyle = '#334155'; m.font = 'bold 14px "PingFang SC",sans-serif'; m.textAlign = 'center';
+  m.fillText('编队行驶 (Coupled Platoon)', cx, py);
+  const plY = py+30, pw = 65, gap = 4;
+  const pods = [
+    {color:'#3b82f6',bg:'rgba(59,130,246,.12)',icon:'👤'},
+    {color:'#3b82f6',bg:'rgba(59,130,246,.12)',icon:'👤'},
+    {color:'#f59e0b',bg:'rgba(245,158,11,.12)',icon:'📦'},
+  ];
+  const tw = pods.length*pw+(pods.length-1)*gap;
+  let px = cx-tw/2;
+  pods.forEach((pod,i) => {
+    m.fillStyle = '#475569'; m.beginPath(); m.roundRect(px,plY,pw,12,3); m.fill();
+    m.fillStyle = pod.bg; m.strokeStyle = pod.color; m.lineWidth = 1.5;
+    m.beginPath(); m.roundRect(px+2,plY-20,pw-4,20,4); m.fill(); m.stroke();
+    m.font = '12px sans-serif'; m.textAlign = 'center'; m.textBaseline = 'middle';
+    m.fillStyle = pod.color; m.fillText(pod.icon, px+pw/2, plY-10); m.textBaseline = 'alphabetic';
+    if(i<pods.length-1) { m.strokeStyle = '#06b6d4'; m.lineWidth = 2; m.beginPath(); m.moveTo(px+pw,plY+6); m.lineTo(px+pw+gap,plY+6); m.stroke(); }
+    px += pw+gap;
+  });
+  m.fillStyle = '#10b981'; m.font = '11px sans-serif'; m.textAlign = 'center';
+  m.fillText('行驶方向 →', cx, plY+30);
+
+  const dy = 310;
+  m.fillStyle = '#334155'; m.font = 'bold 14px "PingFang SC",sans-serif'; m.textAlign = 'center';
+  m.fillText('合并 — 协同运输 — 解耦流程', cx, dy);
+  const my = dy+40;
+  m.strokeStyle = '#3b82f6'; m.lineWidth = 3;
+  m.beginPath(); m.moveTo(60,my); m.lineTo(540,my); m.stroke();
+  const stops = [{x:100,label:'A'},{x:200,label:'B'},{x:320,label:'C'},{x:440,label:'D'},{x:520,label:'E'}];
+  stops.forEach(s => {
+    m.fillStyle = '#fff'; m.beginPath(); m.arc(s.x,my,12,0,Math.PI*2); m.fill();
+    m.strokeStyle = '#3b82f6'; m.lineWidth = 2; m.stroke();
+    m.fillStyle = '#334155'; m.font = 'bold 11px sans-serif'; m.textAlign = 'center';
+    m.fillText(s.label, s.x, my+4);
+  });
+  m.fillStyle = '#3b82f6'; m.font = '10px sans-serif'; m.fillText('👤 单独', 140, my-22);
+  m.fillStyle = '#f59e0b'; m.fillText('📦 单独', 460, my-22);
+  m.strokeStyle = '#10b981'; m.lineWidth = 2; m.setLineDash([4,3]);
+  m.beginPath(); m.moveTo(260,my-15); m.lineTo(320,my-15); m.stroke();
+  m.beginPath(); m.moveTo(380,my-15); m.lineTo(320,my-15); m.stroke();
+  m.setLineDash([]);
+  m.fillStyle = '#10b981'; m.font = '9px "PingFang SC",sans-serif'; m.fillText('合并', 320, my-20);
+  m.fillStyle = 'rgba(6,182,212,.15)'; m.fillRect(330, my-10, 90, 8);
+  m.fillStyle = '#06b6d4'; m.font = '9px "PingFang SC",sans-serif'; m.fillText('⊕ 编队行驶', 375, my-14);
+  m.strokeStyle = '#f59e0b'; m.lineWidth = 2; m.setLineDash([4,3]);
+  m.beginPath(); m.moveTo(440,my+12); m.lineTo(440,my+55); m.stroke(); m.setLineDash([]);
+  m.strokeStyle = '#f59e0b'; m.lineWidth = 2;
+  m.beginPath(); m.moveTo(440,my+55); m.lineTo(520,my+55); m.stroke();
+  m.fillStyle = '#fff'; m.beginPath(); m.arc(480,my+55,8,0,Math.PI*2); m.fill();
+  m.strokeStyle = '#f59e0b'; m.lineWidth = 1.5; m.stroke();
+  m.fillStyle = '#f59e0b'; m.font = '9px "PingFang SC",sans-serif'; m.textAlign = 'center';
+  m.fillText('仓库', 480, my+72); m.fillText('解耦', 455, my+35); m.fillText('货运取送', 480, my+50);
+  m.strokeStyle = '#10b981'; m.lineWidth = 1.5; m.setLineDash([3,3]);
+  m.beginPath(); m.moveTo(520,my+55); m.lineTo(520,my+12); m.stroke(); m.setLineDash([]);
+  m.fillStyle = '#10b981'; m.font = '9px sans-serif'; m.fillText('重组', 535, my+35);
+  m.fillStyle = 'rgba(59,130,246,.2)'; m.fillRect(450,my-8,60,6);
+  m.fillStyle = '#3b82f6'; m.font = '9px "PingFang SC",sans-serif'; m.fillText('客运继续', 480, my-12);
+
+  const sy = 440;
+  m.fillStyle = '#334155'; m.font = 'bold 14px "PingFang SC",sans-serif'; m.textAlign = 'center';
+  m.fillText('车辆参数', cx, sy);
+  const specs = [['单舱长度','2.7m'],['载客量','10人(6座+4站)'],['驱动方式','纯电无人驾驶'],['耦合方式','物理/电磁耦合'],['编队速度','≤40km/h'],['换舱时间','≤5min']];
+  m.font = '11px "PingFang SC",sans-serif';
+  specs.forEach((s,i) => {
+    const row = sy+20+i*18;
+    m.fillStyle = '#94a3b8'; m.textAlign = 'left'; m.fillText(s[0], 100, row);
+    m.fillStyle = '#334155'; m.textAlign = 'right'; m.fillText(s[1], 500, row);
+  });
+}
+
+function openModel() { document.getElementById('modelModal').classList.add('show'); drawModel(); }
+function closeModel() { document.getElementById('modelModal').classList.remove('show'); }
+document.getElementById('modelModal').addEventListener('click', function(e) { if(e.target === this) closeModel(); });
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+}
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+let lastTime = 0;
+function loop(time) {
+  const dt = lastTime ? time - lastTime : 16;
+  lastTime = time;
+  updateSim(dt);
+  drawMap();
+  requestAnimationFrame(loop);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  resizeMap();
+  initFleet();
+  populateSelects();
+  updateLegend();
+  updateStats();
+  updateFleet();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(() => { updateStats(); updateFleet(); }, 2000);
+  addLog('系统启动，15辆车已部署');
+  addLog('👤 01 从A宿舍 → C编组站');
+  addLog('📦 02 从D1车间一 → C编组站');
+  addLog('等待两车到达C编组站后自动合并...');
+  addLog('车队 ⊕02、⊕03 编队行驶中');
+  addLog('07、08、09 单独运行');
+  addLog('10~15 基地待命');
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resizeMap);
+init();
+</script>
+</body>
+</html>
